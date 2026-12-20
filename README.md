@@ -1,38 +1,49 @@
-# Katam Windows 原生移植补丁
+# Katam Windows x64 patch
 
-本仓库只发布 `katam-windows.patch`、应用说明和校验信息。请先取得 [jiangzhengwenjz/katam](https://github.com/jiangzhengwenjz/katam) 的指定版本，再应用补丁，即可用 MSVC 构建 Windows x64 原生程序。仓库不提供完整上游源码、游戏镜像、资源包、存档或预编译程序。
+This source patch lets you build [jiangzhengwenjz/katam](https://github.com/jiangzhengwenjz/katam) as a native Windows x64 application using MSVC and SDL3.
 
-[下载补丁](https://raw.githubusercontent.com/Hare80/katam-windows/main/katam-windows.patch) · [下载补丁仓库 ZIP](https://github.com/Hare80/katam-windows/archive/refs/heads/main.zip) · [上游基线](https://github.com/jiangzhengwenjz/katam/commit/7d969fbce14fdc838d2c1ea01389717fb96c3189)
+> **Copyright and game data**
+>
+> This repository provides a source patch, build instructions, and checksums. It contains no game ROM, extracted game assets, or prebuilt executable, and provides no ROM download links. To play, you must supply your own legally obtained copy of *Kirby & The Amazing Mirror* (USA).
+>
+> This is an unofficial project, unaffiliated with Nintendo or HAL Laboratory. All game copyrights and trademarks belong to their respective owners.
 
-## 1. 准备构建环境
+[Download the patch ZIP](https://github.com/Hare80/katam-windows/archive/refs/heads/main.zip) · [Patch file](https://raw.githubusercontent.com/Hare80/katam-windows/main/katam-windows.patch) · [Checksums](https://raw.githubusercontent.com/Hare80/katam-windows/main/SHA256SUMS) · [Required upstream revision](https://github.com/jiangzhengwenjz/katam/commit/7d969fbce14fdc838d2c1ea01389717fb96c3189)
 
-- 64 位 Windows、Git for Windows、Visual Studio 2022 或更新版本的 C++ 桌面开发工具和 Windows SDK。
-- CMake 3.25 以上、Ninja 和 vcpkg。可以使用 Visual Studio 随附的 CMake 和 Ninja。下文包含安装独立 vcpkg 的命令。
-- 运行游戏需要自己持有的美版 B8KE 游戏文件。编译默认目标无需游戏文件、GBA 编译器或模拟器。
+## Requirements
 
-## 2. 应用补丁
+The default Windows build needs no ROM, emulator, or GBA toolchain. Install the following tools on 64-bit Windows.
 
-下载并解压上方 ZIP，在包含 `katam-windows.patch` 和 `SHA256SUMS` 的目录中打开 PowerShell。已有补丁仓库的本地副本时可直接在该目录中操作。使用一个没有同名 `katam` 子目录的工作目录。
+- Git for Windows
+- Visual Studio 2022 or later with **Desktop development with C++**, the MSVC x64 tools, and the Windows SDK
+- CMake 3.25 or later and Ninja, both available with Visual Studio
+- vcpkg, with setup instructions below
+
+## Apply the patch
+
+Extract the ZIP and open PowerShell in the directory containing `katam-windows.patch` and `SHA256SUMS`. You can also start from a clone of this patch repository. The commands below verify the patch and create a new `katam` subdirectory.
 
 ```powershell
 $expected = ((Get-Content .\SHA256SUMS | Select-String '  katam-windows\.patch$').Line -split ' ')[0]
 if ((Get-FileHash .\katam-windows.patch -Algorithm SHA256).Hash -ne $expected) { throw "Patch checksum mismatch" }
+
 git clone -c core.autocrlf=false https://github.com/jiangzhengwenjz/katam.git katam
 if ($LASTEXITCODE) { throw "Clone failed" }
 Set-Location .\katam
 git switch --detach 7d969fbce14fdc838d2c1ea01389717fb96c3189
 if ($LASTEXITCODE) { throw "Upstream revision unavailable" }
+
 git apply --check --whitespace=error-all ..\katam-windows.patch
 if ($LASTEXITCODE) { throw "Patch check failed" }
 git apply --whitespace=error-all ..\katam-windows.patch
 if ($LASTEXITCODE) { throw "Patch application failed" }
 ```
 
-目标提交为 `7d969fbce14fdc838d2c1ea01389717fb96c3189`，对应文件树 `a01524ceb44b6d315410deb6dfc597b4af4ed2c3`。上游默认分支会继续变化。若已检出这一提交，可在干净工作区内直接使用上面两条 `git apply` 命令，并按实际情况调整补丁文件路径。
+The patch targets commit `7d969fbce14fdc838d2c1ea01389717fb96c3189` (tree `a01524ceb44b6d315410deb6dfc597b4af4ed2c3`). The latest upstream branch may differ. If you already have a clean checkout of that commit, run the two `git apply` commands there, adjusting the path to the patch as needed.
 
-## 3. 编译 Windows x64 版本
+## Build for Windows
 
-在上一步的 `katam` 目录中执行下列命令。已有独立 vcpkg 时，直接将 `VCPKG_ROOT` 设为其安装目录，再执行最后一条命令。第一次构建需要联网下载依赖。
+Continue in the patched `katam` directory. If you already have a standalone vcpkg installation, set `$env:VCPKG_ROOT` to its directory and run the last command. The first build downloads dependencies.
 
 ```powershell
 git clone https://github.com/microsoft/vcpkg.git ..\vcpkg
@@ -45,25 +56,40 @@ $env:VCPKG_ROOT = (Resolve-Path ..\vcpkg).Path
 .\port\package_windows.bat
 ```
 
-默认输出为 `port\dist\Katam-Windows.exe`。SDL3 和 C 运行库已静态链接。首次启动时选择本地美版游戏文件，程序会校验资源并缓存到当前 Windows 账户。
+Run **`port\dist\Katam-Windows.exe`** and select your US game image when prompted. The program verifies the game data and caches it for your Windows account. The executable links SDL3 and the C runtime statically.
 
-| 本地构建命令 | 输出 | 用途 |
+| Build | Command from the patched project root | Local output |
 | --- | --- | --- |
-| `port\package_windows.bat` | `port\dist\Katam-Windows.exe` | 首次运行时选择本地游戏数据 |
-| `port\package_windows.bat play` | `port\dist\Katam-Play.exe` | 个人使用，包含本地校验过的游戏数据 |
-| `port\build_msvc.bat build` | `port\bin\katam_port.exe` 和运行库 | 开发、调试和回归测试 |
+| Default, prompts for game data | `.\port\package_windows.bat` | `port\dist\Katam-Windows.exe` |
+| Personal use, embeds your local game data | `.\port\package_windows.bat play` | `port\dist\Katam-Play.exe` |
+| Development and testing | `.\port\build_msvc.bat build` | `port\bin\katam_port.exe` and runtime libraries |
 
-个人构建和自动化测试需要 Python 3.9 以上，以及放在 `katam` 根目录下的 `baserom.gba`。美版原始文件为 16 MiB，SHA-1 为 `274b102b6d940f46861a92b4e65f89a51815c12c`。请勿提交或上传任何游戏数据、二进制文件、存档或构建目录。
+The personal build and automated tests also require Python 3.9 or later and your own US game image at `katam\baserom.gba`. Keep game data, builds that embed it, and save files private.
 
-## 操作和存档
+| Expected game image | Value |
+| --- | --- |
+| Region and game code | USA, `B8KE` |
+| Size | 16 MiB |
+| SHA-1 | `274b102b6d940f46861a92b4e65f89a51815c12c` |
 
-- 方向键移动，X 跳跃，Z 攻击或吸入，A 和 S 对应 L 和 R。
-- Enter 开始或暂停，Backspace 对应 Select，F11 切换全屏，Esc 退出。支持 SDL3 手柄。
-- 在资源管理器中输入 `%LOCALAPPDATA%\KatamWindows` 可找到 `katam.sav` 和上一份备份 `katam.sav.bak`。迁移存档前请先关闭游戏。
+## Controls and saves
 
-## 回归测试
+| Action | Keyboard |
+| --- | --- |
+| Move | Arrow keys |
+| Jump | X |
+| Attack or inhale | Z |
+| L / R | A / S |
+| Start or pause | Enter |
+| Select | Backspace |
+| Toggle fullscreen | F11 |
+| Quit | Esc |
 
-从 x64 开发者 PowerShell 在打过补丁的 `katam` 根目录运行。测试使用隔离存档。最后两条命令分别需要对应的本地构建产物。
+SDL3 gamepads are also supported. Open `%LOCALAPPDATA%\KatamWindows` in File Explorer to find `katam.sav` and its backup, `katam.sav.bak`. Close the game before moving or replacing either file.
+
+## Tests and compatibility
+
+Run these commands in an x64 Developer PowerShell from the patched project root. The tests use temporary saves. The last two commands each require the corresponding executable from the build table above.
 
 ```powershell
 .\port\build_msvc.bat build
@@ -73,6 +99,6 @@ py -3 port\tools\test_windows.py --exe port\dist\Katam-Windows.exe --full
 py -3 port\tools\test_windows.py --exe port\dist\Katam-Play.exe --embedded --full
 ```
 
-已在 Windows 11 x64 上用 MSVC 19.44 和 19.50 构建验证。依赖清单固定了 SDL3 3.4.16 的 vcpkg 基线。支持单机和电脑队友，未实现 GBA 联机线多人联网。Windows 10、ARM64 和物理手柄尚未逐一实测。批量房间测试检查稳定性，不能替代逐条路线通关。
+Builds have been tested on Windows 11 x64 with MSVC 19.44 and 19.50. The vcpkg baseline selects SDL3 3.4.16. Windows 10, ARM64, and physical gamepads remain unverified. The port supports single-player gameplay with computer-controlled teammates. GBA link-cable multiplayer is unavailable. Automated room tests check stability and cover selected interactions. They do not establish that every route can be completed.
 
-打补丁后的 `docs/port/ARCHITECTURE.md` 说明了实现和测试边界。原版 GBA 构建请按上游 `INSTALL.md` 配置，并使用 `make compare -j6` 校验。
+See `docs/port/ARCHITECTURE.md` in the patched project for implementation details and test coverage. To verify the original GBA build, follow the upstream `INSTALL.md` and run `make compare -j6`.
